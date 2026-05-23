@@ -3,4 +3,7 @@ project(BS___SoSe_2026_ C)
 
 set(CMAKE_C_STANDARD 99)
 
-add_executable(BS___SoSe_2026_ Src/main.c)
+add_executable(BS___SoSe_2026_
+        Src/main.c
+        Src/keyValStore.c
+        Src/sub.c)
