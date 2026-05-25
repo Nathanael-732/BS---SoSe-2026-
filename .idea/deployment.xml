@@ -2,16 +2,14 @@
 <project version="4">
   <component name="PublishConfigData" remoteFilesAllowedToDisappearOnAutoupload="false">
     <serverData>
-      <paths name="BS-SoSe-2026 (16ed43ad-704e-40c7-a9c8-9b442fe67f3a)">
+      <paths name="Docker (ffb62120-30a1-40cf-8150-dcd573534305)">
         <serverdata>
           <mappings>
-            <mapping deploy="/tmp/tmp.1XtnFnBtvc/BS---SoSe-2026-" local="$PROJECT_DIR$" />
+            <mapping deploy="/tmp/tmp.5t06ZOgqkI/BS---SoSe-2026-" local="$PROJECT_DIR$" />
           </mappings>
           <excludedPaths>
             <excludedPath local="true" path="$PROJECT_DIR$/cmake-build-debug" />
-            <excludedPath local="true" path="$PROJECT_DIR$/cmake-build-bs-sose-2026" />
-            <excludedPath local="true" path="$PROJECT_DIR$/cmake-build-bs-sose-20262" />
-            <excludedPath local="true" path="$PROJECT_DIR$/cmake-build-bs-sose-2026" />
+            <excludedPath local="true" path="$PROJECT_DIR$/cmake-build-docker" />
           </excludedPaths>
         </serverdata>
       </paths>
