@@ -7,9 +7,7 @@
 #include <string.h>
 #include <stdio.h>
 
-#define MAX_ENTRIES 100
-#define MAX_KEY_LEN 50
-#define MAX_VAL_LEN 100
+
 
 //Struktur erstellen
 typedef struct {
@@ -62,6 +60,7 @@ int put(char *key, char *value) {
 // -1 für nicht gefunden
 int get(const char *key, char *res) {
     for (int i = 0; i < MAX_ENTRIES; i++) {
+        printf("%d:%s:%s:%d , %s , %d\n",i, database[i].key, database[i].value, database[i].used, key, strcmp(database[i].key, key));
         if (database[i].used && strcmp(database[i].key, key) == 0) {
             strcpy(res, database[i].value);
             return 0;
@@ -79,7 +78,7 @@ int del(char *key) {
     for (int i = 0; i < MAX_ENTRIES; i++) {
         if (database[i].used && strcmp(database[i].key, key) == 0) {
             database[i].used = 0;
-            return 1;
+            return 0;
         }
     }
     return -1;
@@ -101,6 +100,8 @@ int parsestr(const char *str, char res[][MAX_KEY_LEN], const char delim) {
         strcpy(res[i], strtok( current, &delim));
         len += strlen(res[i])+1;
     }
+
+
 
     return 0;
 }

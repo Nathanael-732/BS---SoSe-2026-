@@ -9,7 +9,6 @@
 
 #include "main.h"
 #include "keyValStore.h"
-#include "keyValStore.c"
 
 #define PORT 5678
 
@@ -67,12 +66,18 @@ int main(void) {
         } while (buffer[n - 1] != '\r');
         printf("-------------------------------------\n\nEmpfangen: %s\n", buffer);
 
+        for (int i = 0; i < sizeof(buffer); i++) {
+            if (buffer[i]=='\r') {
+                buffer[i] = '\0';
+            }
+        }
+
         //Argumente erkennen
         char command[8];
         char arg1[(int)fmax(MAX_KEY_LEN,MAX_VAL_LEN)];
         char arg2[(int)fmax(MAX_KEY_LEN,MAX_VAL_LEN)];
         char tmp[][MAX_KEY_LEN] = {"","",""};
-        parsestr(buffer,tmp,':');
+        parsestr(buffer,tmp,' ');
         strcpy(command,tmp[0]);
         strcpy(arg1,tmp[1]);
         strcpy(arg2,tmp[2]);
@@ -83,26 +88,26 @@ int main(void) {
 
             char answer[1024] = "Empty";
 
-            char res[MAX_VAL_LEN] = "none";
+            char res[MAX_VAL_LEN];
 
             int back = get(arg1, res);
             printf("%d\n",back);
             printf("Client requested Value of Key %s\nValue is %s\n", &buffer[4],res);
-            back = 0;
-            //TODO()
+
+
             switch (back) {
                 case 0: {
-                    sprintf(answer, ">GET:%s:%s", arg1, res);
+                    sprintf(answer, ">GET:%s:%s\r\n", arg1, res);
                     printf("case 0\n");
                     break;
                 }
                 case -1: {
-                    sprintf(answer, ">GET:%s:key_nonexistent\n",arg1);
+                    sprintf(answer, ">GET:%s:key_nonexistent\r\n",arg1);
                     printf("case -1\n");
                     break;
                 }
                 default: {
-                    strcpy(answer, ">ERROR");
+                    strcpy(answer, ">ERROR\r\n");
                 }
             }
 
@@ -116,22 +121,45 @@ int main(void) {
             char answer[1024] = "Empty";
 
             int back = put(arg1, arg2);
-            printf("Client changed Value of Key %s\nValue is now %s\n", arg1,arg2);
+            printf("Client changed Value of Key %s\nValue is now %s\r\n", arg1,arg2);
             switch (back) {
                 case 1: {
-                    sprintf(answer, ">PUT:%s:%s", arg1, arg2);
+                    sprintf(answer, ">PUT:%s:%s\r\n", arg1, arg2);
                     break;
                 }
                 case 2: {
-                    sprintf(answer, ">PUT:%s:%s", arg1, arg2);
+                    sprintf(answer, ">PUT:%s:%s\r\n", arg1, arg2);
                     break;
                 }
                 case -1: {
-                    sprintf(answer, ">PUT:%s:error_or_Database_full", arg1);
+                    sprintf(answer, ">PUT:%s:error_or_Database_full\r\n", arg1);
                     break;
                 }
                 default: {
-                    strcpy(answer, ">ERROR");
+                    strcpy(answer, ">ERROR\r\n");
+                }
+            }
+            send(client_fd, answer, strlen(answer), 0);
+
+        }
+
+        if (strncmp(command, "DEL", 3) == 0) {
+
+            char answer[1024] = "Empty";
+
+            int back = del(arg1);
+            printf("Client deleted Value of Key %s\r\n", arg1);
+            switch (back) {
+                case 0: {
+                    sprintf(answer, ">PUT:%s:key_deleted\r\n", arg1);
+                    break;
+                }
+                case -1: {
+                    sprintf(answer, ">PUT:%s:key_nonexistent\r\n", arg1);
+                    break;
+                }
+                default: {
+                    strcpy(answer, ">ERROR\r\n");
                 }
             }
             send(client_fd, answer, strlen(answer), 0);
@@ -142,7 +170,7 @@ int main(void) {
 
         //Quit?
         if (strncmp(command, "QUIT", 4) == 0) {
-            send(client_fd, ">Server Closing...\n", 18, 0);
+            send(client_fd, ">Server Closing...\r\n", 18, 0);
             break;
         }
     }
