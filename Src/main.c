@@ -3,6 +3,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <math.h>
+#include <pthread.h>
 
 #include <sys/socket.h>
 #include <arpa/inet.h>
@@ -12,37 +13,15 @@
 
 #define PORT 5678
 
-int main(void) {
-    int server_fd;
-    int client_fd;
+void* client_handler(void* arg) {
+    int client_fd = *(int*)arg;
+    free(arg);
 
-    struct sockaddr_in server_addr;
 
     char buffer[1024];
 
-    //Socket erstellen
-    server_fd = socket(AF_INET, SOCK_STREAM, 0);
+    pthread_mutex_t db_mutex = PTHREAD_MUTEX_INITIALIZER;
 
-    //Server konfigurieren
-    server_addr.sin_family = AF_INET;
-    server_addr.sin_port = htons(PORT);
-    server_addr.sin_addr.s_addr = INADDR_ANY;
-
-    //Binden
-    bind(server_fd,
-         (struct sockaddr *) &server_addr,
-         sizeof(server_addr));
-
-    //Auf Verbindungen warten
-    listen(server_fd, 5);
-
-    printf("Server listening on port %d\n", PORT);
-    printf("Buffer Size: %lu\n", sizeof(buffer));
-
-    //Client akzeptieren
-    client_fd = accept(server_fd, NULL, NULL);
-
-    printf("Client connected \n");
 
 
     while (1) {
@@ -90,7 +69,10 @@ int main(void) {
 
             char res[MAX_VAL_LEN];
 
+            pthread_mutex_lock(&db_mutex);
             int back = get(arg1, res);
+            pthread_mutex_unlock(&db_mutex);
+
             printf("%d\n",back);
             printf("Client requested Value of Key %s\nValue is %s\n", &buffer[4],res);
 
@@ -120,7 +102,10 @@ int main(void) {
 
             char answer[1024] = "Empty";
 
+            pthread_mutex_lock(&db_mutex);
             int back = put(arg1, arg2);
+            pthread_mutex_unlock(&db_mutex);
+
             printf("Client changed Value of Key %s\nValue is now %s\r\n", arg1,arg2);
             switch (back) {
                 case 1: {
@@ -147,7 +132,10 @@ int main(void) {
 
             char answer[1024] = "Empty";
 
+            pthread_mutex_lock(&db_mutex);
             int back = del(arg1);
+            pthread_mutex_unlock(&db_mutex);
+
             printf("Client deleted Value of Key %s\r\n", arg1);
             switch (back) {
                 case 0: {
@@ -170,12 +158,47 @@ int main(void) {
 
         //Quit?
         if (strncmp(command, "QUIT", 4) == 0) {
-            send(client_fd, ">Server Closing...\r\n", 18, 0);
+            send(client_fd, ">Closing Connection...\r\n", 18, 0);
             break;
         }
     }
+    printf("Client getrennt");
 
     close(client_fd);
+
+    return NULL;
+}
+
+int main() {
+    int server_fd;
+
+    struct sockaddr_in server_addr;
+
+    server_fd = socket(AF_INET, SOCK_STREAM, 0);
+
+    server_addr.sin_family = AF_INET;
+    server_addr.sin_port = htons(PORT);
+    server_addr.sin_addr.s_addr = INADDR_ANY;
+
+    bind(server_fd, (struct sockaddr*)&server_addr, sizeof(server_addr));
+
+    listen(server_fd, 5);
+
+    printf("Server wartet auf Verbindung unter Port: %d\n", PORT);
+
+    while (1) {
+        int client_fd = accept(server_fd, NULL, NULL);
+
+        printf("Client verbunden\r\n");
+
+        pthread_t thread;
+
+        int* client_ptr = malloc(sizeof(int));
+        *client_ptr = client_fd;
+
+        pthread_create(&thread, NULL, client_handler, client_ptr);
+    }
+
     close(server_fd);
 
     return 0;
