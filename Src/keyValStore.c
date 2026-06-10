@@ -1,32 +1,122 @@
+//
+// Created by Nutzer on 19.05.2026.
+//
+
 #include "keyValStore.h"
-//Die Datenhaltung kann im Speicher z. B. in Arrays und Structs erfolgen.
-// ich hielt für sinvoll eine struktur, die Key und value zusamenhält anstatt zwei getrente arrays zu erstellen,
-//die nicht einfach zu verwalten wären, wenn ich zum beispiel die function del aufrufen würde, sollte ich vorher wissen zu welchem Value, welche key gehört.
 
-typedef struct keyvalue
-{
-    char key[256];
-    char value[256];
-} KeyValue;
+#include <string.h>
+#include <stdio.h>
 
-//Damit habe n wir ein Paket, das beides enthält.
 
-//Die Datenhaltung kann im Speicher z. B. in Arrays und Structs erfolgen.
-//hier dagegen sollen wir ein array verwenden, um unsere
 
-int put(char* key, char* value)
-{
-    //TODO(Die put() Funktion soll eine Wert (value) mit dem Schlüsselwert (key) hinterlegen.
-    //Wenn der Schlüssel bereits vorhanden ist, soll der Wert überschrieben werden. Der Rückgabewert der Funktion könnte Auskunft dazu geben.)
+//Struktur erstellen
+typedef struct {
+    char key[MAX_KEY_LEN];
+    char value[MAX_VAL_LEN];
+    int used;
+} Entry;
+
+//Erstellen Datenbank
+Entry database[MAX_ENTRIES];
+
+//put-Funktion
+//Rückgabewerte:
+// 1 für neuen Eintrag erstellt
+// 2 für Eintrag überschrieben
+// -1 für Fehler oder Datenbank voll
+int put(char *key, char *value) {
+    //prüfen ob key bereits existiert
+    for (int i = 0; i < MAX_ENTRIES; i++) {
+        if (database[i].used && strcmp(database[i].key, key) == 0) {
+            strncpy(database[i].value, value, MAX_VAL_LEN - 1);
+            database[i].value[MAX_VAL_LEN - 1] = '\0';
+
+            return 2;
+        }
+    }
+
+    // Freien Platz suchen
+    for (int i = 0; i < MAX_ENTRIES; i++) {
+        if (!database[i].used) {
+            strncpy(database[i].key, key, MAX_KEY_LEN - 1);
+            database[i].key[MAX_KEY_LEN - 1] = '\0';
+
+            strncpy(database[i].value, value, MAX_VAL_LEN - 1);
+            database[i].value[MAX_VAL_LEN - 1] = '\0';
+
+            database[i].used = 1;
+
+            return 1;
+        }
+    }
+
+    // Fehler - der Code sollte nicht hier ankommen
+    return -1;
 }
 
-int get(char* key, char* res)
-{
-    //TODO(Die get() Funktion soll einen Schlüsselwert (key) in der Datenhaltung suchen und den hinterlegten Wert (value) zurückgeben.
-    //Ist der Wert nicht vorhanden,wird durch einen Rückgabewert <0 darauf aufmerksam gemacht.)
+//get-Funktion
+//Rückgabewerte:
+// 0 für gefunden
+// -1 für nicht gefunden
+int get(const char *key, char *res) {
+    for (int i = 0; i < MAX_ENTRIES; i++) {
+        printf("%d:%s:%s:%d , %s , %d\n",i, database[i].key, database[i].value, database[i].used, key, strcmp(database[i].key, key));
+        if (database[i].used && strcmp(database[i].key, key) == 0) {
+            strcpy(res, database[i].value);
+            return 0;
+        }
+    }
+
+    return -1;
 }
 
-int del(char* key)
-{
-    //TODO(Die del() Funktion soll einen Schlüsselwert suchen und zusammen mit dem Wert aus der Datenhaltung entfernen.)
+//del-Funktion
+//Rückgabewerte:
+// 0 für erfolgreich gelöscht
+// -1 für nicht gefunden
+int del(char *key) {
+    for (int i = 0; i < MAX_ENTRIES; i++) {
+        if (database[i].used && strcmp(database[i].key, key) == 0) {
+            database[i].used = 0;
+            return 0;
+        }
+    }
+    return -1;
 }
+
+int parsestr(const char *str, char res[][MAX_KEY_LEN], const char delim) {
+    int tokens = 1;
+    for (int i = 0; i < strlen(str); i++) {
+        if (str[i] == delim) {
+            tokens++;
+        }
+    }
+
+    char current[MAX_KEY_LEN];
+    int len = 0;
+    for (int i = 0; i < tokens; i++) {
+        strcpy(current, str + len);
+
+        strcpy(res[i], strtok( current, &delim));
+        len += strlen(res[i])+1;
+    }
+
+
+
+    return 0;
+}
+
+/*
+int main() {
+    char key[MAX_KEY_LEN] = "HALLO:TEST:ZWEI";
+    char res[][MAX_KEY_LEN] = {"","",""};
+
+    parsestr(key,res,':');
+
+    for (int i = 0; i < 3; i++) {
+        printf("%s\n", res[i]);
+    }
+
+    return 0;
+}
+*/
