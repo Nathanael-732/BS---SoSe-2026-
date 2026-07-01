@@ -60,7 +60,7 @@ int put(char *key, char *value) {
 // -1 für nicht gefunden
 int get(const char *key, char *res) {
     for (int i = 0; i < MAX_ENTRIES; i++) {
-        printf("%d:%s:%s:%d , %s , %d\n",i, database[i].key, database[i].value, database[i].used, key, strcmp(database[i].key, key));
+        //printf("%d:%s:%s:%d , %s , %d\n",i, database[i].key, database[i].value, database[i].used, key, strcmp(database[i].key, key));
         if (database[i].used && strcmp(database[i].key, key) == 0) {
             strcpy(res, database[i].value);
             return 0;
@@ -105,18 +105,3 @@ int parsestr(const char *str, char res[][MAX_KEY_LEN], const char delim) {
 
     return 0;
 }
-
-/*
-int main() {
-    char key[MAX_KEY_LEN] = "HALLO:TEST:ZWEI";
-    char res[][MAX_KEY_LEN] = {"","",""};
-
-    parsestr(key,res,':');
-
-    for (int i = 0; i < 3; i++) {
-        printf("%s\n", res[i]);
-    }
-
-    return 0;
-}
-*/

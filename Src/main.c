@@ -4,12 +4,12 @@
 #include <unistd.h>
 #include <math.h>
 #include <pthread.h>
-
 #include <sys/socket.h>
 #include <arpa/inet.h>
 
 #include "main.h"
 #include "keyValStore.h"
+#include "sub.h"
 
 #define PORT 5678
 
@@ -21,9 +21,9 @@ void* client_handler(void* arg) {
     char buffer[1024];
 
     pthread_mutex_t db_mutex = PTHREAD_MUTEX_INITIALIZER;
+    pthread_mutex_t sub_mutex = PTHREAD_MUTEX_INITIALIZER;
 
-
-
+    int transactionOwner = -1;
     while (1) {
         //Reset Buffer
         for (int i=0;i<sizeof(buffer);i++) {
@@ -66,15 +66,18 @@ void* client_handler(void* arg) {
         if (strncmp(command, "GET", 3) == 0) {
 
             char answer[1024] = "Empty";
+            int back = -2;
 
             char res[MAX_VAL_LEN];
-
-            pthread_mutex_lock(&db_mutex);
-            int back = get(arg1, res);
-            pthread_mutex_unlock(&db_mutex);
-
+            if (transactionOwner == client_fd) {
+                back = get(arg1, res);
+            } else {
+                pthread_mutex_lock(&db_mutex);
+                back = get(arg1, res);
+                pthread_mutex_unlock(&db_mutex);
+            }
             printf("%d\n",back);
-            printf("Client requested Value of Key %s\nValue is %s\n", &buffer[4],res);
+            printf("Client with ID %i requested Value of Key %s\nValue is %s\n", client_fd, &buffer[4],res);
 
 
             switch (back) {
@@ -96,17 +99,20 @@ void* client_handler(void* arg) {
             send(client_fd, answer, strlen(answer), 0);
         }
 
-
-
         if (strncmp(command, "PUT", 3) == 0) {
 
+            int back = -2;
             char answer[1024] = "Empty";
 
-            pthread_mutex_lock(&db_mutex);
-            int back = put(arg1, arg2);
-            pthread_mutex_unlock(&db_mutex);
+            if (transactionOwner == client_fd) {
+                back = put(arg1, arg2);
+            } else {
+                pthread_mutex_lock(&db_mutex);
+                back = put(arg1, arg2);
+                pthread_mutex_unlock(&db_mutex);
+            }
 
-            printf("Client changed Value of Key %s\nValue is now %s\r\n", arg1,arg2);
+            printf("Client with ID %i changed Value of Key %s\nValue is now %s\r\n", client_fd, arg1,arg2);
             switch (back) {
                 case 1: {
                     sprintf(answer, ">PUT:%s:%s\r\n", arg1, arg2);
@@ -124,26 +130,81 @@ void* client_handler(void* arg) {
                     strcpy(answer, ">ERROR\r\n");
                 }
             }
+            pthread_mutex_lock(&sub_mutex);
+            publish(arg1, answer, client_fd);
+            pthread_mutex_unlock(&sub_mutex);
             send(client_fd, answer, strlen(answer), 0);
 
         }
 
         if (strncmp(command, "DEL", 3) == 0) {
 
+            int back = -2;
             char answer[1024] = "Empty";
 
-            pthread_mutex_lock(&db_mutex);
-            int back = del(arg1);
-            pthread_mutex_unlock(&db_mutex);
+            if (transactionOwner == client_fd) {
+                back = del(arg1);
+            } else {
+                pthread_mutex_lock(&db_mutex);
+                back = del(arg1);
+                pthread_mutex_unlock(&db_mutex);
+            }
 
-            printf("Client deleted Value of Key %s\r\n", arg1);
+
+            printf("Client with ID %i deleted Value of Key %s\r\n", client_fd, arg1);
             switch (back) {
                 case 0: {
-                    sprintf(answer, ">PUT:%s:key_deleted\r\n", arg1);
+                    sprintf(answer, ">DEL:%s:key_deleted\r\n", arg1);
                     break;
                 }
                 case -1: {
-                    sprintf(answer, ">PUT:%s:key_nonexistent\r\n", arg1);
+                    sprintf(answer, ">DEL:%s:key_nonexistent\r\n", arg1);
+                    break;
+                }
+                default: {
+                    strcpy(answer, ">ERROR\r\n");
+                }
+            }
+            pthread_mutex_lock(&sub_mutex);
+            publish(arg1, answer, client_fd);
+            pthread_mutex_unlock(&sub_mutex);
+
+            send(client_fd, answer, strlen(answer), 0);
+
+        }
+
+        if (strncmp(command, "BEG", 3) == 0) {
+            pthread_mutex_lock(&db_mutex);
+            transactionOwner = client_fd;
+
+            printf("Client with ID %i now holds exclusive access on databank\r\n", client_fd);
+
+            send(client_fd, "OK\r\n", 4, 0);
+        }
+
+        if (strncmp(command, "END", 3) == 0) {
+            transactionOwner = -1;
+            pthread_mutex_unlock(&db_mutex);
+
+            printf("Client with ID %i ended exclusive access on databank\r\n", client_fd);
+
+            send(client_fd, "OK\r\n", 4, 0);
+        }
+
+        if (strncmp(command, "SUB", 3) == 0) {
+            int back = -2;
+            char answer[1024] = "Empty";
+
+            back = subscribe(client_fd, arg1);
+
+            printf("Client with ID %i subscribed Key %s\r\n",client_fd, arg1);
+            switch (back) {
+                case 0: {
+                    sprintf(answer, ">SUB:%s:subscription_successful\r\n", arg1);
+                    break;
+                }
+                case -1: {
+                    sprintf(answer, ">SUB:%s:ERROR\r\n", arg1);
                     break;
                 }
                 default: {
@@ -151,14 +212,31 @@ void* client_handler(void* arg) {
                 }
             }
             send(client_fd, answer, strlen(answer), 0);
+            char value[MAX_VAL_LEN];
+
+            if (get(arg1,value) == 0) {
+                sprintf(answer,">GET:%s:%s",arg1,value);
+                send(client_fd,answer,strlen(answer),0);
+            }
 
         }
 
-
-
-        //Quit?
         if (strncmp(command, "QUIT", 4) == 0) {
-            send(client_fd, ">Closing Connection...\r\n", 18, 0);
+            if (transactionOwner == client_fd) {
+                transactionOwner = -1;
+                pthread_mutex_unlock(&db_mutex);
+                printf("Client with ID %i closed connection revoking exclusive Access on databank\r\n", client_fd);
+
+            } else {
+                printf("Client with ID %i closed connection\r\n", client_fd);
+            }
+            pthread_mutex_lock(&sub_mutex);
+            remove_subscriptions(client_fd);
+            pthread_mutex_unlock(&sub_mutex);
+
+            send(client_fd, ">Closing Connection...\r\n", 24, 0);
+
+
             break;
         }
     }
