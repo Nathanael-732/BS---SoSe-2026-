@@ -195,8 +195,9 @@ void* client_handler(void* arg) {
             int back = -2;
             char answer[1024] = "Empty";
 
+            pthread_mutex_lock(&sub_mutex);
             back = subscribe(client_fd, arg1);
-
+            pthread_mutex_unlock(&sub_mutex);
             printf("Client with ID %i subscribed Key %s\r\n",client_fd, arg1);
             switch (back) {
                 case 0: {
@@ -219,6 +220,31 @@ void* client_handler(void* arg) {
                 send(client_fd,answer,strlen(answer),0);
             }
 
+        }
+
+        if (strncmp(command, "UNSUB", 5) == 0) {
+            int back = -2;
+            char answer[1024] = "Empty";
+
+            pthread_mutex_lock(&sub_mutex);
+            back = unsubscribe(client_fd, arg1);
+            pthread_mutex_unlock(&sub_mutex);
+
+            printf("Client with ID %i unsubscribed Key %s\r\n",client_fd, arg1);
+            switch (back) {
+                case 0: {
+                    sprintf(answer, ">UNSUB:%s:unsubscription_successful\r\n", arg1);
+                    break;
+                }
+                case -1: {
+                    sprintf(answer, ">UNSUB:%s:ERROR\r\n", arg1);
+                    break;
+                }
+                default: {
+                    strcpy(answer, ">ERROR\r\n");
+                }
+            }
+            send(client_fd, answer, strlen(answer), 0);
         }
 
         if (strncmp(command, "QUIT", 4) == 0) {

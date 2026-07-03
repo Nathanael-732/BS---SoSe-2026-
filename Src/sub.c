@@ -31,14 +31,30 @@ int subscribe(int client_fd, char *key) {
             return 0;
         }
     }
+    return -1;
+}
 
+int unsubscribe(int client_fd, char *key) {
+    for (int i=0; i<MAX_SUBSCRIPTIONS; i++) {
+        if (subscriptions[i].active == 1
+            && subscriptions[i].client_fd == client_fd
+            && strcmp(subscriptions[i].key, key) == 0) {
+
+            subscriptions[i].active = 0;
+
+            return 0;
+        }
+    }
     return -1;
 }
 
 void publish(char *key, char *message, int sender_fd) {
 
     for (int i=0; i<MAX_SUBSCRIPTIONS; i++) {
-        if (subscriptions[i].active && subscriptions[i].client_fd != sender_fd && strcmp(subscriptions[i].key, key) == 0) {
+        if (subscriptions[i].active == 1
+            && subscriptions[i].client_fd != sender_fd
+            && strcmp(subscriptions[i].key, key) == 0) {
+
             send(subscriptions[i].client_fd, message, strlen(message),0);
         }
     }
@@ -46,7 +62,9 @@ void publish(char *key, char *message, int sender_fd) {
 
 void remove_subscriptions(int client_fd) {
     for (int i=0; i<MAX_SUBSCRIPTIONS; i++) {
-        if (subscriptions[i].active && subscriptions[i].client_fd == client_fd) {
+        if (subscriptions[i].active
+            && subscriptions[i].client_fd == client_fd) {
+
             subscriptions[i].active = 0;
         }
     }
